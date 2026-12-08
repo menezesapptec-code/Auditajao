@@ -1039,9 +1039,67 @@ async function calcularProximaOrdemParaData(dataISO, retiro){
 /* Grava no aparelho com proteção: se a memória do navegador encher, avisa na hora
    (em vez de falhar calado e o lançamento não ficar guardado). */
 let avisoMemoriaCheia = false;
+/* ---- Limpeza automática da memória do aparelho ----
+   A lista de animais de cada controle fica guardada no aparelho ("animais_<id>") pra funcionar offline.
+   Com muitos dias de auditoria isso enche o limite do navegador (~5 MB). Aqui apagamos só as cópias
+   de controles JÁ SINCRONIZADOS (nada deles na fila) — os dados continuam no banco e voltam quando
+   o controle é aberto de novo com internet. Nunca apaga o controle aberto nem nada pendente. */
+function idsPendentesNaFila(){
+  const ids = new Set();
+  try{
+    let fila = filaOffline;
+    if(!fila || !fila.length) fila = JSON.parse(localStorage.getItem(FILA_KEY) || "[]");
+    fila.forEach(op=>{
+      if(op.tipo==="novoServico" || op.tipo==="updServico") ids.add(op.id);
+      if(op.dados && op.dados.controleId) ids.add(op.dados.controleId);
+    });
+  }catch(e){}
+  return ids;
+}
+const EXPORT_KEY = "cs_exportados";
+function lerExportados(){ try{ return JSON.parse(localStorage.getItem(EXPORT_KEY) || "{}") || {}; }catch(e){ return {}; } }
+function marcarExportado(id, tipo){
+  const m = lerExportados(); m[id] = m[id] || {}; m[id][tipo] = Date.now();
+  try{ localStorage.setItem(EXPORT_KEY, JSON.stringify(m)); }catch(e){}
+}
+function exportadoCompleto(id){ const e = lerExportados()[id]; return !!(e && e.pdf && e.xlsx); }
+/* Regra: a cópia de um controle só é apagada do aparelho quando
+   1) está 100% sincronizada (nada dele na fila),
+   2) já foi baixada em PDF e em Excel,
+   3) não é o controle aberto nem um controle de hoje.
+   modoEmergencia (só quando a memória enche de verdade): se mesmo assim não couber, apaga também
+   controles de dias anteriores já sincronizados — eles estão salvos no banco — pra não perder o lançamento novo. */
+function liberarEspacoLocal(modoEmergencia){
+  let liberados = 0;
+  try{
+    const pend = idsPendentesNaFila();
+    const atual = (typeof servicoAtual!=="undefined" && servicoAtual) ? servicoAtual.id : null;
+    const hoje = hojeLocalISO();
+    const dataPorId = {}; (servicosCache||[]).forEach(s=> dataPorId[s.id] = s.data || "");
+    const exp = lerExportados();
+    Object.keys(localStorage).forEach(k=>{
+      if(!k.startsWith("animais_")) return;
+      const id = k.slice(8);
+      if(id===atual || pend.has(id)) return;              // aberto ou pendente: nunca
+      if((dataPorId[id]||"") === hoje) return;            // de hoje: fica
+      const baixado = exp[id] && exp[id].pdf && exp[id].xlsx;
+      if(!baixado && !modoEmergencia) return;             // ainda não baixou PDF + Excel: fica
+      localStorage.removeItem(k); liberados++;
+    });
+    if(localStorage.getItem("cs_fila_erros")){ localStorage.removeItem("cs_fila_erros"); }
+  }catch(e){ console.warn("Limpeza local falhou:", e); }
+  if(liberados) console.info(`Memória do aparelho: ${liberados} cópia(s) de controles sincronizados apagada(s).`);
+  return liberados;
+}
 function salvarLocal(chave, valor){
-  try{ localStorage.setItem(chave, typeof valor==="string" ? valor : JSON.stringify(valor)); return true; }
+  const txt = typeof valor==="string" ? valor : JSON.stringify(valor);
+  try{ localStorage.setItem(chave, txt); return true; }
   catch(e){
+    // memória cheia: limpa as cópias antigas já sincronizadas e tenta de novo, sem incomodar o auditor
+    for(const emerg of [false, true]){
+      liberarEspacoLocal(emerg);
+      try{ localStorage.setItem(chave, txt); return true; }catch(_){}
+    }
     console.error("Falha ao gravar no aparelho:", e);
     if(!avisoMemoriaCheia){
       avisoMemoriaCheia = true;
@@ -1208,7 +1266,7 @@ auth.onAuthStateChanged(async (user)=>{
     }
     $("btnLogout").classList.remove("hidden");
     $("whoLbl").textContent = currentAuditorNome ? `Auditor: ${currentAuditorNome}` : user.email;
-    carregarFilaLocal(); carregarCacheServicos(); atualizarStatusSync();
+    carregarFilaLocal(); carregarCacheServicos(); liberarEspacoLocal(false); atualizarStatusSync();
     abrirLista();
     processarFila();
   } else {
@@ -2964,6 +3022,22 @@ $("btnExportTalao").onclick = ()=>{
   doc.save(`Talao_${s.numero||s.id}_${s.data||""}.pdf`.replace(/\s+/g,"_"));
 };
 
+/* Marca no aparelho que o controle já foi baixado em PDF e em Excel.
+   Só depois disso (e sincronizado) a cópia local pode ser apagada pra liberar memória. */
+(function(){
+  function envolver(btnId, tipo){
+    const orig = $(btnId).onclick;
+    $(btnId).onclick = async function(...args){
+      const id = servicoAtual && servicoAtual.id;
+      await orig.apply(this, args);
+      if(id) marcarExportado(id, tipo);
+    };
+  }
+  envolver("btnExportExcel", "xlsx");
+  envolver("btnExportPDF", "pdf");
+  envolver("btnExportTalao", "pdf");
+})();
+
 /* ================= CONFERÊNCIA (SOLTAR REBANHO) ================= */
 let pendentesCache = [], selecionados = new Set();
 $("ctab-pendentes").onclick = ()=>{ $("ctab-pendentes").classList.add("active"); $("ctab-conferidos").classList.remove("active"); $("confPendentesView").classList.remove("hidden"); $("confConferidosView").classList.add("hidden"); };
@@ -3985,6 +4059,7 @@ function descricaoLocalLancamento(a){
 }
 $("btnAdminExportExcel").onclick = ()=>{
   const lista = listaOrdenadaComIndiceGeral();
+  if(!lista.length){ alert("Nenhum lançamento pra exportar."); return; }
   const cab = [["Nº GERAL","DATA","CONTROLE","TIPO","ORD. (DO DIA)","RAÇA","CATEGORIA","ORIGEM","DESTINO","PASTO","CARIMBO (@)","REFUGO","LOCAL","STATUS","AUDITOR","OBS."]];
   lista.forEach(a=> cab.push([a.indiceGeral,a.data||"",a.controleNumero,(ROTULO_TIPO_AUDITORIA[a.tipoAuditoria||"curral"]||"").replace(/^\S+\s/,""),a.ord,a.raca,a.categoria||"",a.origem||"",destinoComDetalhe(a),a.pasto||"",a.carimbo,a.descarte?"Sim":"",descricaoLocalLancamento(a),a.status,a.criadoPorNome,a.obs]));
   const ws = XLSX.utils.aoa_to_sheet(cab); const wb = XLSX.utils.book_new();
