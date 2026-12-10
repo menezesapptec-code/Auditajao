@@ -421,6 +421,7 @@ tr.editavel:hover td{background:#f4faf6;}
       <button class="btn-secondary sub-tab" id="atab-registro">📝 Registro</button>
       <button class="btn-secondary sub-tab" id="atab-compilado">📄 Compilado</button>
       <button class="btn-secondary sub-tab" id="atab-destinos">🎯 Destinos</button>
+      <button class="btn-secondary sub-tab" id="atab-pordestino">🚚 Por destino</button>
     </div>
   </div>
 
@@ -559,6 +560,56 @@ tr.editavel:hover td{background:#f4faf6;}
       </table></div>
       <p id="adDestVazio" class="pending hidden">Nenhum animal nesse filtro.</p>
     </div>
+  </div>
+
+  <div id="adminPorDestinoView" class="hidden">
+    <div class="card">
+      <h2>Animais por destino</h2>
+      <p class="sub">Quantos animais foram pra cada destino (Confinamento, Recria, Refugo...). Nada é carregado até você escolher o período e tocar em <strong>Buscar</strong>.</p>
+      <div class="grid">
+        <div><label>Destino</label><select id="pdDestino"></select></div>
+        <div><label>Retiro</label><select id="pdRetiro"></select></div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="pdTodoPeriodo" style="width:auto;"> Todo o período (desde o início)
+      </label>
+      <div class="grid" id="pdDatas">
+        <div><label>De</label><input type="date" id="pdDe"></div>
+        <div><label>Até</label><input type="date" id="pdAte"></div>
+      </div>
+      <p class="sub" id="pdAvisoLeitura" style="margin-top:6px;"></p>
+      <button class="btn-primary btn-block" id="btnPdBuscar" style="margin-top:10px;padding:13px;">🔎 Buscar</button>
+    </div>
+    <div id="pdResultado" class="hidden">
+      <div class="card">
+        <p class="sub" id="pdResumoFiltro" style="margin:0 0 8px;"></p>
+        <div class="counters" id="pdKpis"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;">
+          <input type="checkbox" id="pdIncluirLista" checked style="width:auto;"> Incluir a lista dos animais no PDF
+        </label>
+        <button class="btn-primary btn-block" id="btnPdPDF" style="margin-top:8px;padding:13px;">⬇ Exportar PDF</button>
+      </div>
+      <div class="card">
+        <h2 style="font-size:15px;">Por destino (curral / pasto)</h2>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Destino</th><th>Curral / pasto</th><th>Animais</th><th>%</th></tr></thead>
+          <tbody id="pdTabDestino"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="grid">
+          <div><h2 style="font-size:15px;">Por raça</h2><div class="table-wrap"><table><thead><tr><th>Raça</th><th>Animais</th><th>%</th></tr></thead><tbody id="pdTabRaca"></tbody></table></div></div>
+          <div><h2 style="font-size:15px;">Por carimbo</h2><div class="table-wrap"><table><thead><tr><th>Carimbo</th><th>Animais</th><th>%</th></tr></thead><tbody id="pdTabCarimbo"></tbody></table></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="grid">
+          <div><h2 style="font-size:15px;">Por retiro</h2><div class="table-wrap"><table><thead><tr><th>Retiro</th><th>Animais</th></tr></thead><tbody id="pdTabRetiro"></tbody></table></div></div>
+          <div><h2 style="font-size:15px;">Por dia</h2><div class="table-wrap"><table><thead><tr><th>Data</th><th>Animais</th></tr></thead><tbody id="pdTabDia"></tbody></table></div></div>
+        </div>
+      </div>
+    </div>
+    <p id="pdVazio" class="pending hidden" style="margin:12px;">Nenhum animal nesse filtro.</p>
   </div>
 
   <div id="adminCompiladoView" class="hidden">
@@ -941,7 +992,7 @@ setTimeout(()=>{
         doc.setDrawColor(210,210,210); doc.setLineWidth(0.2);
         doc.line(12, h-8, w-12, h-8);
         doc.setFont(undefined,"normal"); doc.setFontSize(7); doc.setTextColor(120,120,120);
-        doc.text("Sistema desenvolvido por AIMEX Software", w/2, h-4.5, {align:"center"});
+        doc.text("Sistema desenvolvido por AIMEX SOFTWARE AGRO", w/2, h-4.5, {align:"center"});
         if(n>1) doc.text(`Página ${i} de ${n}`, w-12, h-4.5, {align:"right"});
       }
       doc.setTextColor(0,0,0);
@@ -3150,7 +3201,7 @@ $("medSave").onclick = async ()=>{
 };
 
 /* ================= ADMIN ================= */
-const ADMIN_ABAS = { visao:"adminVisaoView", monitoramento:"adminMonitoramentoView", auditores:"adminAuditoresView", retiros:"adminRetirosView", ordens:"adminOrdensView", registro:"adminRegistroView", compilado:"adminCompiladoView", destinos:"adminDestinosView" };
+const ADMIN_ABAS = { visao:"adminVisaoView", monitoramento:"adminMonitoramentoView", auditores:"adminAuditoresView", retiros:"adminRetirosView", ordens:"adminOrdensView", registro:"adminRegistroView", compilado:"adminCompiladoView", destinos:"adminDestinosView" , pordestino:"adminPorDestinoView" };
 function abrirAbaAdmin(aba){
   Object.entries(ADMIN_ABAS).forEach(([k,view])=>{
     $("atab-"+k).classList.toggle("active", k===aba);
@@ -3169,7 +3220,197 @@ function abrirAbaAdmin(aba){
     carregarCompiladoAuditor();
   }
   if(aba==="destinos") abrirAdminDestinos();
+  if(aba==="pordestino") abrirPorDestino();
 }
+/* ================= ADMIN: ANIMAIS POR DESTINO =================
+   Só busca no banco quando o admin toca em "Buscar" (economiza leituras).
+   - Período com datas: busca os animais do período e filtra o destino aqui.
+   - Todo o período + um destino da lista: busca só os animais daquele destino.
+   - Todo o período + todos/outros/sem destino: busca todos os animais (mais leituras). */
+let pdDados = null;
+const PD_TODOS = "__todos", PD_SEM = "__sem", PD_OUTROS = "__outros";
+function pdDestinosLista(){ return (configCache.destinos||[]).filter(Boolean); }
+function abrirPorDestino(){
+  const selD = $("pdDestino"), atualD = selD.value;
+  selD.innerHTML = `<option value="${PD_TODOS}">Todos os destinos</option>`
+    + pdDestinosLista().map(d=>`<option value="${d}">${d}</option>`).join("")
+    + `<option value="${PD_OUTROS}">Outros (digitados)</option><option value="${PD_SEM}">Sem destino (ainda não lançado)</option>`;
+  if([...selD.options].some(o=>o.value===atualD)) selD.value = atualD;
+  const selR = $("pdRetiro"), atualR = selR.value;
+  const retiros = [...(configCache.retiros||[])].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  selR.innerHTML = `<option value="">Todos os retiros</option>` + retiros.map(r=>`<option value="${r}">${r}</option>`).join("");
+  if(retiros.includes(atualR)) selR.value = atualR;
+  if(!$("pdDe").dataset.init){ $("pdDe").dataset.init = "1"; }
+  pdAtualizarAviso();
+}
+function pdAtualizarAviso(){
+  const todo = $("pdTodoPeriodo").checked;
+  $("pdDatas").style.opacity = todo ? ".45" : "1";
+  $("pdDe").disabled = todo; $("pdAte").disabled = todo;
+  const d = $("pdDestino").value;
+  let txt = "";
+  if(todo){
+    txt = (d && d!==PD_TODOS && d!==PD_SEM && d!==PD_OUTROS)
+      ? `Vai buscar no banco só os animais com destino "${d}" de todo o período.`
+      : "⚠ Todo o período com todos os destinos lê todos os animais do banco — pode gastar bastante da cota do dia. Se puder, escolha um destino ou um período.";
+  }
+  $("pdAvisoLeitura").textContent = txt;
+}
+["pdTodoPeriodo","pdDestino"].forEach(id=> $(id).addEventListener("change", pdAtualizarAviso));
+["pdDestino","pdRetiro","pdDe","pdAte","pdTodoPeriodo"].forEach(id=> $(id).addEventListener("change", ()=>{
+  // mudou o filtro: esconde o resultado antigo até buscar de novo
+  if(pdDados){ pdDados = null; $("pdResultado").classList.add("hidden"); $("pdVazio").classList.add("hidden"); }
+}));
+function pdNorm(t){ return String(t||"").normalize("NFC").trim().toLowerCase(); }
+$("btnPdBuscar").onclick = async ()=>{
+  const todo = $("pdTodoPeriodo").checked;
+  let de = $("pdDe").value, ate = $("pdAte").value;
+  if(!todo){
+    if(!de && !ate){ alert("Escolha a data (De / Até) ou marque \"Todo o período\"."); return; }
+    if(!de) de = ate; if(!ate) ate = de;
+    if(de > ate){ const t = de; de = ate; ate = t; }
+    $("pdDe").value = de; $("pdAte").value = ate;
+  }
+  if(!navigator.onLine){ alert("Precisa de internet pra buscar no banco."); return; }
+  const destSel = $("pdDestino").value, retSel = $("pdRetiro").value;
+  const btn = $("btnPdBuscar"); btn.disabled = true; btn.textContent = "Buscando...";
+  $("pdResultado").classList.add("hidden"); $("pdVazio").classList.add("hidden");
+  try{
+    let qA = db.collection("animais"), qC = db.collection("controles");
+    const destinoDaLista = destSel && destSel!==PD_TODOS && destSel!==PD_SEM && destSel!==PD_OUTROS;
+    if(todo){ if(destinoDaLista) qA = qA.where("destino","==",destSel); }
+    else { qA = qA.where("data",">=",de).where("data","<=",ate); qC = qC.where("data",">=",de).where("data","<=",ate); }
+    const [sa, sc] = await Promise.all([qA.get(), qC.get()]);
+    const ctrl = {}; sc.docs.forEach(d=> ctrl[d.id] = {id:d.id, ...d.data()});
+    const excl = new Set(configCache.controlesExcluidos||[]);
+    const oficial = {}; (configCache.retiros||[]).forEach(r=> oficial[normRetiro(r)] = r);
+    const padr = r=>{ const t=String(r||"").normalize("NFC").trim(); if(!t) return "Sem retiro"; const k=normRetiro(t); return oficial[k] || (oficial[k] = t.charAt(0).toUpperCase()+t.slice(1)); };
+    const lista0 = sa.docs.map(d=>{ const a = {id:d.id, ...d.data()}; const c = ctrl[a.controleId];
+      a._retiro = padr((c && c.retiro) || a.retiro); a._numero = a.controleNumero || (c && c.numero) || ""; return a; })
+      .filter(a=> !excl.has(a.controleId));
+    const lista0Dest = lista0; // guardado pra mostrar os totais de todos os destinos
+    const daLista = new Set(pdDestinosLista().map(pdNorm));
+    const lista = lista0.filter(a=>{
+      if(retSel && a._retiro !== retSel) return false;
+      const dn = pdNorm(a.destino);
+      if(destSel===PD_TODOS) return true;
+      if(destSel===PD_SEM) return !dn;
+      if(destSel===PD_OUTROS) return !!dn && !daLista.has(dn);
+      return dn === pdNorm(destSel);
+    }).sort((x,y)=> (x.data||"").localeCompare(y.data||"") || String(x._numero).localeCompare(String(y._numero),"pt-BR",{numeric:true}) || (Number(x.ord)||0)-(Number(y.ord)||0));
+    const rotDest = destSel===PD_TODOS ? "Todos os destinos" : destSel===PD_SEM ? "Sem destino" : destSel===PD_OUTROS ? "Outros (digitados)" : destSel;
+    pdDados = { lista, todo, de, ate, retiro: retSel, destinoRot: rotDest, leituras: sa.size + sc.size };
+    renderPorDestino();
+  }catch(e){
+    console.error(e);
+    alert("Não foi possível buscar" + (e.code==="resource-exhausted" ? " — limite diário do banco atingido. Tente depois das 4h." : ". Tente de novo."));
+  }finally{ btn.disabled = false; btn.textContent = "🔎 Buscar"; }
+};
+function pdAgrupar(lista, chaveFn){
+  const m = {}; lista.forEach(a=>{ const k = chaveFn(a); m[k] = (m[k]||0) + qtdAnimal(a); });
+  return Object.entries(m);
+}
+function pdCalcular(){
+  const L = pdDados.lista;
+  const total = L.reduce((t,a)=>t+qtdAnimal(a),0);
+  const porDestinoDet = {};
+  L.forEach(a=>{ const d = a.destino ? a.destino : "Sem destino"; const det = (a.destinoDetalhe||"").trim() || "—"; const k = d+"|||"+det;
+    porDestinoDet[k] = (porDestinoDet[k]||0) + qtdAnimal(a); });
+  const destTot = {}; Object.entries(porDestinoDet).forEach(([k,n])=>{ const d=k.split("|||")[0]; destTot[d]=(destTot[d]||0)+n; });
+  const destinos = Object.entries(porDestinoDet).map(([k,n])=>{ const [d,det]=k.split("|||"); return [d,det,n]; })
+    .sort((x,y)=> destTot[y[0]]-destTot[x[0]] || x[0].localeCompare(y[0],"pt-BR") || y[2]-x[2] || x[1].localeCompare(y[1],"pt-BR",{numeric:true}));
+  const racas = pdAgrupar(L, a=> a.raca||"—").sort((x,y)=>y[1]-x[1]);
+  const carimbos = pdAgrupar(L.filter(a=>a.tipoAuditoria!=="confinamento" && (parseFloat(a.carimbo)||0)>0), a=> String(Math.round((parseFloat(a.carimbo)||0)*10)/10))
+    .map(([k,n])=>[parseFloat(k),n]).sort((x,y)=>x[0]-y[0]);
+  const retiros = pdAgrupar(L, a=> a._retiro).sort((x,y)=>y[1]-x[1]);
+  const dias = pdAgrupar(L, a=> a.data||"—").sort((x,y)=> x[0].localeCompare(y[0]));
+  const ordens = new Set(L.map(a=>a.controleId)).size;
+  return { total, destinos, destTot, racas, carimbos, retiros, dias, ordens };
+}
+function pdTextoFiltro(){
+  const P = pdDados;
+  const per = P.todo ? "Todo o período" : (P.de===P.ate ? formatarDataBR(P.de) : `${formatarDataBR(P.de)} a ${formatarDataBR(P.ate)}`);
+  return `${P.destinoRot} · ${P.retiro || "Todos os retiros"} · ${per}`;
+}
+function renderPorDestino(){
+  if(!pdDados) return;
+  if(!pdDados.lista.length){ $("pdResultado").classList.add("hidden"); $("pdVazio").classList.remove("hidden"); return; }
+  $("pdVazio").classList.add("hidden"); $("pdResultado").classList.remove("hidden");
+  const R = pdCalcular();
+  const pct = n=> fmtN(100*n/(R.total||1),1)+"%";
+  const kpi = (n,l)=>`<div class="counter-box"><div class="num">${n}</div><div class="lbl">${l}</div></div>`;
+  $("pdResumoFiltro").textContent = pdTextoFiltro() + ` · ${fmtN(pdDados.leituras)} leituras`;
+  $("pdKpis").innerHTML = kpi(fmtN(R.total),"Total de animais") + kpi(fmtN(Object.keys(R.destTot).length),"Destinos")
+    + kpi(fmtN(R.ordens),"Ordens") + kpi(fmtN(R.dias.length),"Dias");
+  let ultimo = null;
+  $("pdTabDestino").innerHTML = R.destinos.map(([d,det,n])=>{
+    const cab = d!==ultimo ? `<tr style="background:var(--verde-bg);"><td colspan="2"><strong>${d}</strong></td><td><strong>${fmtN(R.destTot[d])}</strong></td><td><strong>${pct(R.destTot[d])}</strong></td></tr>` : "";
+    ultimo = d;
+    return cab + `<tr><td></td><td>${det}</td><td>${fmtN(n)}</td><td>${pct(n)}</td></tr>`;
+  }).join("") + `<tr><td colspan="2"><strong>TOTAL</strong></td><td><strong>${fmtN(R.total)}</strong></td><td><strong>100%</strong></td></tr>`;
+  $("pdTabRaca").innerHTML = R.racas.map(([r,n])=>`<tr><td>${r}</td><td>${fmtN(n)}</td><td>${pct(n)}</td></tr>`).join("");
+  $("pdTabCarimbo").innerHTML = R.carimbos.length ? R.carimbos.map(([v,n])=>`<tr><td>${fmtN(v,v%1?1:0)} @</td><td>${fmtN(n)}</td><td>${pct(n)}</td></tr>`).join("") : `<tr><td colspan="3">—</td></tr>`;
+  $("pdTabRetiro").innerHTML = R.retiros.map(([r,n])=>`<tr><td>${r}</td><td>${fmtN(n)}</td></tr>`).join("");
+  $("pdTabDia").innerHTML = R.dias.map(([d,n])=>`<tr><td>${formatarDataBR(d)}</td><td>${fmtN(n)}</td></tr>`).join("");
+}
+$("btnPdPDF").onclick = ()=>{
+  if(!pdDados || !pdDados.lista.length){ alert("Faça a busca primeiro."); return; }
+  const R = pdCalcular(), P = pdDados;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:"portrait", format:"a4" });
+  const W = 210, mx = 12;
+  let y = adicionarLogoCabecalho(doc, "ANIMAIS POR DESTINO", `Fazenda ${FAZENDA_PADRAO} · ${pdTextoFiltro()}`);
+  // quadros de resumo
+  const kpis = [[fmtN(R.total),"TOTAL DE ANIMAIS"],[fmtN(Object.keys(R.destTot).length),"DESTINOS"],[fmtN(R.ordens),"ORDENS"],[fmtN(R.dias.length),"DIAS"]];
+  const bw = (W-2*mx-3*4)/4;
+  kpis.forEach((k,i)=>{ const x = mx + i*(bw+4);
+    doc.setFillColor(236,246,239); doc.setDrawColor(190,220,200); doc.roundedRect(x, y, bw, 17, 2, 2, "FD");
+    doc.setFont(undefined,"bold"); doc.setFontSize(13); doc.setTextColor(24,80,45); doc.text(k[0], x+bw/2, y+8, {align:"center"});
+    doc.setFont(undefined,"normal"); doc.setFontSize(6.5); doc.setTextColor(90,90,90); doc.text(k[1], x+bw/2, y+13.5, {align:"center"});
+  });
+  y += 23; doc.setTextColor(0,0,0);
+  const est = { theme:"grid", styles:{fontSize:8, cellPadding:1.5}, headStyles:{fillColor:[24,38,25], textColor:255}, footStyles:{fillColor:[230,240,232], textColor:[24,38,25], fontStyle:"bold"}, margin:{left:mx, right:mx, bottom:14} };
+  const pct = n=> fmtN(100*n/(R.total||1),1)+"%";
+  // por destino com curral/pasto
+  const corpo = []; let ult = null;
+  R.destinos.forEach(([d,det,n])=>{
+    if(d!==ult){ corpo.push([{content:d, styles:{fontStyle:"bold", fillColor:[236,246,239]}}, {content:"", styles:{fillColor:[236,246,239]}}, {content:fmtN(R.destTot[d]), styles:{fontStyle:"bold", fillColor:[236,246,239]}}, {content:pct(R.destTot[d]), styles:{fontStyle:"bold", fillColor:[236,246,239]}}]); ult = d; }
+    corpo.push(["", det, fmtN(n), pct(n)]);
+  });
+  doc.setFont(undefined,"bold"); doc.setFontSize(10); doc.text("POR DESTINO (CURRAL / PASTO)", mx, y); y += 2;
+  doc.autoTable({ ...est, startY:y, head:[["DESTINO","CURRAL / PASTO","ANIMAIS","%"]], body:corpo, foot:[["TOTAL","",fmtN(R.total),"100%"]] });
+  y = doc.lastAutoTable.finalY + 7;
+  // raça | carimbo | retiro lado a lado
+  const colW = (W-2*mx-8)/3;
+  if(y > 230){ doc.addPage(); y = 16; }
+  doc.setFont(undefined,"bold"); doc.setFontSize(10);
+  doc.text("POR RAÇA", mx, y); doc.text("POR CARIMBO", mx+colW+4, y); doc.text("POR RETIRO", mx+2*(colW+4), y); y += 2;
+  const y0 = y, pg0 = doc.internal.getNumberOfPages(); let fim = y, pgFim = pg0;
+  const marcaFim = ()=>{ const pg = doc.internal.getNumberOfPages(); if(pg>pgFim || (pg===pgFim && doc.lastAutoTable.finalY>fim)){ pgFim = pg; fim = doc.lastAutoTable.finalY; } };
+  doc.autoTable({ ...est, startY:y0, tableWidth:colW, margin:{left:mx, bottom:14}, head:[["RAÇA","ANIMAIS","%"]], body:R.racas.map(([r,n])=>[r,fmtN(n),pct(n)]) }); marcaFim();
+  doc.setPage(pg0);
+  doc.autoTable({ ...est, startY:y0, tableWidth:colW, margin:{left:mx+colW+4, bottom:14}, head:[["CARIMBO","ANIMAIS","%"]], body:R.carimbos.length?R.carimbos.map(([v,n])=>[`${fmtN(v,v%1?1:0)} @`,fmtN(n),pct(n)]):[["—","",""]] }); marcaFim();
+  doc.setPage(pg0);
+  doc.autoTable({ ...est, startY:y0, tableWidth:colW, margin:{left:mx+2*(colW+4), bottom:14}, head:[["RETIRO","ANIMAIS"]], body:R.retiros.map(([r,n])=>[r,fmtN(n)]) }); marcaFim();
+  doc.setPage(pgFim); y = fim + 7;
+  // por dia
+  if(y > 240){ doc.addPage(); y = 16; }
+  doc.setFont(undefined,"bold"); doc.setFontSize(10); doc.text("POR DIA", mx, y); y += 2;
+  doc.autoTable({ ...est, startY:y, tableWidth:colW*1.3, head:[["DATA","ANIMAIS"]], body:R.dias.map(([d,n])=>[formatarDataBR(d), fmtN(n)]), foot:[["TOTAL", fmtN(R.total)]] });
+  // lista dos animais
+  if($("pdIncluirLista").checked){
+    doc.addPage();
+    doc.setFont(undefined,"bold"); doc.setFontSize(11); doc.setTextColor(0,0,0);
+    doc.text(`LISTA DOS ANIMAIS — ${pdTextoFiltro()}`, mx, 14);
+    doc.autoTable({ ...est, startY:18, styles:{fontSize:7, cellPadding:1.1},
+      head:[["#","DATA","ORDEM","ORD.","RETIRO","RAÇA","CATEGORIA","@","DESTINO","CURRAL / PASTO"]],
+      body:P.lista.map((a,i)=>[i+1, formatarDataBR(a.data), a._numero||"-", a.ord||"-", a._retiro, a.raca||"-", a.categoria||"-",
+        a.tipoAuditoria==="confinamento" ? `${qtdAnimal(a)} cab.` : (a.carimbo||"-"), a.destino||"Sem destino", a.destinoDetalhe||"-"]) });
+  }
+  const sufixo = P.todo ? "todo_periodo" : (P.de===P.ate ? P.de : `${P.de}_${P.ate}`);
+  doc.save(`Animais_por_destino_${String(P.destinoRot).replace(/[^\wÀ-ú]+/g,"_")}_${sufixo}.pdf`);
+  registrarLog("PDF por destino gerado", `${pdTextoFiltro()} · ${fmtN(R.total)} animais`);
+};
 /* ================= ADMIN: DESTINO POR LOTE (carimbo + retiro, por raça) ================= */
 let adDestGrupos = [], adLoteAtual = null;
 function abrirAdminDestinos(){
