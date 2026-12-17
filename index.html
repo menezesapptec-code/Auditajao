@@ -46,6 +46,11 @@ button{cursor:pointer;border:none;border-radius:8px;font-weight:600;font-size:14
 .sub-tab.active{background:var(--verde);color:#fff;border-color:var(--verde);}
 .counters{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
 @media(min-width:520px){.counters{grid-template-columns:repeat(4,1fr);}}
+.btn-lupa{margin-top:10px;padding:12px;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-lupa .lupa-ico{display:inline-block;font-size:17px;}
+.btn-lupa.girando .lupa-ico{animation:lupaGira .8s linear infinite;}
+@keyframes lupaGira{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.busca-msg{margin:8px 0 0;padding:10px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f5d38a;color:#8a5a00;font-size:13px;font-weight:600;}
 .counter-box{background:var(--verde-bg);border:1px solid #bbf7d0;border-radius:10px;padding:10px;text-align:center;}
 .counter-box .num{font-size:22px;font-weight:700;color:var(--verde);}
 .counter-box .lbl{font-size:11px;color:var(--cinza);margin-top:2px;}
@@ -237,6 +242,7 @@ tr.editavel:hover td{background:#f4faf6;}
   <div class="card">
     <h2>Linhas registradas nesse controle</h2>
     <div id="listaLinhasConfinamento"></div>
+    <button class="btn-secondary btn-block hidden" id="btnCorrigirLinhasConf" style="margin-top:10px;">✏ Editar linhas lançadas</button>
   </div>
   <button class="btn-secondary btn-block" id="btnVoltarConfinamento" style="margin:0 16px 16px;">← Voltar pra lista</button>
 </div>
@@ -578,7 +584,7 @@ tr.editavel:hover td{background:#f4faf6;}
         <div><label>Até</label><input type="date" id="pdAte"></div>
       </div>
       <p class="sub" id="pdAvisoLeitura" style="margin-top:6px;"></p>
-      <button class="btn-primary btn-block" id="btnPdBuscar" style="margin-top:10px;padding:13px;">🔎 Buscar</button>
+      <button class="btn-primary btn-block btn-lupa" id="btnPdBuscar"><span class="lupa-ico">🔍</span> Buscar</button>
     </div>
     <div id="pdResultado" class="hidden">
       <div class="card">
@@ -609,7 +615,7 @@ tr.editavel:hover td{background:#f4faf6;}
         </div>
       </div>
     </div>
-    <p id="pdVazio" class="pending hidden" style="margin:12px;">Nenhum animal nesse filtro.</p>
+    <p id="pdVazio" class="busca-msg hidden" style="margin:12px 16px;">Nenhum animal nesse filtro.</p>
   </div>
 
   <div id="adminCompiladoView" class="hidden">
@@ -864,6 +870,41 @@ tr.editavel:hover td{background:#f4faf6;}
 </div>
 
 <!-- MODAL: EDIÇÃO RÁPIDA (auditor) -->
+<div id="modalLinhasConf" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:75;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;">
+  <div class="card" style="max-width:760px;width:100%;margin:auto;">
+    <h2 id="mlcTitulo">Editar linhas do confinamento</h2>
+    <p class="sub">Marque as linhas que quer mudar e use "Alterar as marcadas", ou toque em ✏ pra corrigir uma linha só.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th style="width:34px;"><input type="checkbox" id="mlcTodas" style="width:auto;"></th><th>Linha</th><th>Lote</th><th>Raça</th><th>Qtd.</th><th></th></tr></thead>
+      <tbody id="mlcTabela"></tbody>
+    </table></div>
+    <div id="mlcEmMassa" style="margin-top:12px;padding:12px;border:1px solid #bbf7d0;border-radius:10px;background:var(--verde-bg);">
+      <strong>Alterar as marcadas (<span id="mlcQtdSel">0</span>)</strong>
+      <p class="sub" style="margin:2px 0 6px;">Deixe em branco o que não for mudar.</p>
+      <div class="grid">
+        <div><label>Nova linha</label><input id="mlcNovaLinha" placeholder="Ex: Linha B"></div>
+        <div><label>Novo lote</label><input id="mlcNovoLote" placeholder="(manter)"></div>
+        <div><label>Nova raça</label><select id="mlcNovaRaca"></select></div>
+      </div>
+      <button class="btn-primary btn-block" id="mlcAplicar" style="margin-top:10px;">✅ Aplicar nas marcadas</button>
+    </div>
+    <div id="mlcUma" class="hidden" style="margin-top:12px;padding:12px;border:1px solid #f5d38a;border-radius:10px;background:#fffaf0;">
+      <strong id="mlcUmaTitulo">Corrigir linha</strong>
+      <div class="grid" style="margin-top:6px;">
+        <div><label>Linha</label><input id="mlcLinha"></div>
+        <div><label>Lote</label><input id="mlcLote"></div>
+        <div><label>Raça</label><select id="mlcRaca"></select></div>
+        <div><label>Quantidade</label><input type="number" inputmode="numeric" id="mlcQtd"></div>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn-danger" id="mlcExcluir">🗑 Excluir linha</button>
+        <button class="btn-secondary" id="mlcUmaCancelar">Cancelar</button>
+        <button class="btn-primary" id="mlcUmaSalvar">Salvar</button>
+      </div>
+    </div>
+    <button class="btn-secondary btn-block" id="mlcFechar" style="margin-top:12px;">Fechar</button>
+  </div>
+</div>
 <div id="modalEdicaoRapida" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;">
   <div class="card" style="max-width:420px;width:100%;">
     <h2 id="erTitulo">Editar animal</h2>
@@ -1541,6 +1582,7 @@ function renderLinhasConfinamento(){
   popularRacaConfinamento();
   const linhas = animaisAtual.filter(a=>a.tipoAuditoria==="confinamento");
   const wrap = $("listaLinhasConfinamento"); wrap.innerHTML = "";
+  const bc = $("btnCorrigirLinhasConf"); if(bc) bc.classList.toggle("hidden", !linhas.length);
   if(!linhas.length){ wrap.innerHTML = `<p class="pending">Nenhuma linha registrada ainda.</p>`; return; }
   linhas.forEach(l=>{
     const div = document.createElement("div"); div.className = "list-item";
@@ -1587,6 +1629,134 @@ $("btnRegistrarLinha").onclick = ()=>{
   setTimeout(()=>{ const el=$("cfLinha"); if(el) el.focus(); }, 30);
 };
 $("btnVoltarConfinamento").onclick = ()=>{ showView("viewLista"); abrirLista(); };
+
+/* ================= CORRIGIR LINHAS DO CONFINAMENTO =================
+   Mesmo modal pro auditor (grava pela fila, funciona offline) e pro admin (grava direto no banco).
+   ctxConf = { titulo, linhas(), salvar(id, mudancas), excluir(id), editavel(linha) } */
+let ctxConf = null, mlcSel = new Set(), mlcEditId = null;
+function opcoesSelect(sel, lista, rotuloVazio){
+  sel.innerHTML = (rotuloVazio!=null ? `<option value="">${rotuloVazio}</option>` : "") + lista.filter(v=>v!=="").map(v=>`<option value="${v}">${v}</option>`).join("");
+}
+function abrirModalLinhasConf(ctx){
+  ctxConf = ctx; mlcSel = new Set(); mlcEditId = null;
+  $("mlcTitulo").textContent = ctx.titulo;
+  opcoesSelect($("mlcNovaRaca"), [...RACAS_OPCOES, "Mista"], "— manter —");
+  opcoesSelect($("mlcRaca"), [...RACAS_OPCOES, "Mista"], null);
+  ["mlcNovaLinha","mlcNovoLote"].forEach(id=> $(id).value = "");
+  $("mlcUma").classList.add("hidden");
+  renderModalLinhasConf();
+  $("modalLinhasConf").classList.remove("hidden");
+}
+function ordenarLinhasConf(lista){
+  const n = t=> String(t||"");
+  return lista.slice().sort((a,b)=> n(a.linha).localeCompare(n(b.linha),"pt-BR",{numeric:true}) || n(a.lote).localeCompare(n(b.lote),"pt-BR",{numeric:true}) || (Number(a.ord)||0)-(Number(b.ord)||0));
+}
+function renderModalLinhasConf(){
+  const linhas = ordenarLinhasConf(ctxConf.linhas());
+  [...mlcSel].forEach(id=>{ if(!linhas.some(l=>l.id===id)) mlcSel.delete(id); });
+  $("mlcTabela").innerHTML = linhas.length ? linhas.map(l=>{
+    const ed = ctxConf.editavel(l);
+    return `<tr><td>${ed?`<input type="checkbox" data-mlc="${l.id}" ${mlcSel.has(l.id)?"checked":""} style="width:auto;">`:"🔒"}</td>
+      <td>${l.linha||"-"}</td><td>${l.lote||"-"}</td><td>${l.raca||"-"}</td><td>${fmtN(l.quantidade)}</td>
+      <td>${ed?`<button class="btn-secondary" data-mlce="${l.id}" style="padding:6px 10px;">✏</button>`:""}</td></tr>`;
+  }).join("") + `<tr><td></td><td colspan="3"><strong>TOTAL</strong></td><td><strong>${fmtN(linhas.reduce((t,l)=>t+(Number(l.quantidade)||0),0))}</strong></td><td></td></tr>`
+  : `<tr><td colspan="6">Nenhuma linha.</td></tr>`;
+  $("mlcTabela").querySelectorAll("[data-mlc]").forEach(cb=> cb.onchange = ()=>{ cb.checked ? mlcSel.add(cb.dataset.mlc) : mlcSel.delete(cb.dataset.mlc); $("mlcQtdSel").textContent = mlcSel.size; });
+  $("mlcTabela").querySelectorAll("[data-mlce]").forEach(b=> b.onclick = ()=> abrirEdicaoUmaLinha(b.dataset.mlce));
+  $("mlcQtdSel").textContent = mlcSel.size;
+  $("mlcTodas").checked = false;
+}
+$("mlcTodas").onchange = ()=>{
+  const marcar = $("mlcTodas").checked;
+  ctxConf.linhas().filter(l=>ctxConf.editavel(l)).forEach(l=> marcar ? mlcSel.add(l.id) : mlcSel.delete(l.id));
+  const v = marcar; renderModalLinhasConf(); $("mlcTodas").checked = v;
+};
+function abrirEdicaoUmaLinha(id){
+  const l = ctxConf.linhas().find(x=>x.id===id); if(!l) return;
+  mlcEditId = id;
+  $("mlcUmaTitulo").textContent = `Corrigir: ${l.linha||"-"} · ${l.lote||"-"} (${fmtN(l.quantidade)} animais)`;
+  $("mlcLinha").value = l.linha||""; $("mlcLote").value = l.lote||"";
+  $("mlcRaca").value = l.raca||"Mista"; $("mlcQtd").value = l.quantidade||"";
+  $("mlcUma").classList.remove("hidden");
+  $("mlcUma").scrollIntoView({behavior:"smooth", block:"center"});
+}
+$("mlcUmaCancelar").onclick = ()=>{ mlcEditId = null; $("mlcUma").classList.add("hidden"); };
+$("mlcUmaSalvar").onclick = async ()=>{
+  if(!mlcEditId) return;
+  const linha = $("mlcLinha").value.trim(), lote = $("mlcLote").value.trim(), quantidade = parseInt($("mlcQtd").value,10);
+  if(!linha || !lote){ alert("Linha e lote não podem ficar em branco."); return; }
+  if(!quantidade || quantidade<=0){ alert("Informe a quantidade."); return; }
+  const btn = $("mlcUmaSalvar"); btn.disabled = true;
+  try{
+    await ctxConf.salvar([mlcEditId], { linha, lote, raca:$("mlcRaca").value, quantidade });
+    mlcEditId = null; $("mlcUma").classList.add("hidden"); renderModalLinhasConf(); toastRapido("✏ Linha corrigida.");
+  }catch(e){ console.error(e); alert("Não foi possível salvar: " + (e.message||e)); }
+  finally{ btn.disabled = false; }
+};
+$("mlcExcluir").onclick = async ()=>{
+  if(!mlcEditId) return;
+  const l = ctxConf.linhas().find(x=>x.id===mlcEditId);
+  if(!confirm(`Excluir a linha ${l?l.linha:""} · ${l?l.lote:""} (${l?l.quantidade:0} animais)?`)) return;
+  try{ await ctxConf.excluir(mlcEditId); mlcSel.delete(mlcEditId); mlcEditId = null; $("mlcUma").classList.add("hidden"); renderModalLinhasConf(); toastRapido("🗑 Linha excluída."); }
+  catch(e){ console.error(e); alert("Não foi possível excluir: " + (e.message||e)); }
+};
+$("mlcAplicar").onclick = async ()=>{
+  if(!mlcSel.size){ alert("Marque pelo menos uma linha."); return; }
+  const mud = {};
+  if($("mlcNovaLinha").value.trim()) mud.linha = $("mlcNovaLinha").value.trim();
+  if($("mlcNovoLote").value.trim()) mud.lote = $("mlcNovoLote").value.trim();
+  if($("mlcNovaRaca").value) mud.raca = $("mlcNovaRaca").value;
+  if(!Object.keys(mud).length){ alert("Preencha o que vai mudar (linha, lote ou raça)."); return; }
+  const desc = Object.entries(mud).map(([k,v])=>`${k} → ${v}`).join(", ");
+  if(!confirm(`Aplicar em ${mlcSel.size} linha(s): ${desc}?`)) return;
+  const btn = $("mlcAplicar"); btn.disabled = true;
+  try{
+    await ctxConf.salvar([...mlcSel], mud);
+    mlcSel = new Set(); ["mlcNovaLinha","mlcNovoLote"].forEach(id=> $(id).value = ""); $("mlcNovaRaca").value = "";
+    renderModalLinhasConf(); toastRapido("✅ Linhas alteradas.");
+  }catch(e){ console.error(e); alert("Não foi possível salvar: " + (e.message||e)); }
+  finally{ btn.disabled = false; }
+};
+$("mlcFechar").onclick = ()=>{
+  $("modalLinhasConf").classList.add("hidden");
+  const fim = ctxConf && ctxConf.aoFechar; ctxConf = null; if(fim) fim();
+};
+// auditor: corrige pela fila (funciona offline e sobe quando tiver internet)
+function atualizarTotaisControleAtual(){
+  const totais = { totalAnimais: somaAnimaisControle(), totalArrobas: somaArrobas() };
+  Object.assign(servicoAtual, totais);
+  const idxS = servicosCache.findIndex(s=>s.id===servicoAtual.id);
+  if(idxS>=0) Object.assign(servicosCache[idxS], totais);
+  salvarCacheServicos();
+  filaOffline.push({tipo:"updServico", id:servicoAtual.id, dados:totais});
+}
+$("btnCorrigirLinhasConf").onclick = ()=>{
+  if(!servicoAtual) return;
+  abrirModalLinhasConf({
+    titulo: `Editar linhas — Ordem Nº ${servicoAtual.numero||"-"} · ${formatarDataBR(servicoAtual.data)}`,
+    linhas: ()=> animaisAtual.filter(a=>a.tipoAuditoria==="confinamento"),
+    editavel: l=> EDICAO_LIVRE_AUDITOR || (l.status||"pendente")==="pendente",
+    salvar: async (ids, mud)=>{
+      ids.forEach(id=>{
+        const a = animaisAtual.find(x=>x.id===id); if(!a) return;
+        Object.assign(a, mud);
+        filaOffline.push({tipo:"updAnimal", id, dados:{...mud, controleId: a.controleId}});
+      });
+      salvarLocal("animais_"+servicoAtual.id, animaisAtual);
+      if("quantidade" in mud) atualizarTotaisControleAtual();
+      salvarFilaLocal(); processarFila();
+    },
+    excluir: async (id)=>{
+      animaisAtual = animaisAtual.filter(a=>a.id!==id);
+      salvarLocal("animais_"+servicoAtual.id, animaisAtual);
+      filaOffline = filaOffline.filter(op=> op.id !== id);
+      filaOffline.push({tipo:"delAnimal", id});
+      atualizarTotaisControleAtual();
+      salvarFilaLocal(); processarFila();
+    },
+    aoFechar: ()=> renderLinhasConfinamento()
+  });
+};
 
 /* ---- Aleijados: depois de salvar o animal (etapas normais), pede foto + localização ----
    Requer permissão do navegador pra GPS e câmera — funciona melhor em celular, testado nos
@@ -2081,7 +2251,7 @@ function atualizarAnimaisLocal(animais, dados){
   salvarFilaLocal(); processarFila();
 }
 /* lote de carimbo: descartes ficam fora (o destino deles é lançado no grupo do Descarte) */
-function pendenteDestino(a){ return !a.origemDestinoTravado && !a.descarte; }
+function pendenteDestino(a){ return !travadoPraAuditor(a) && !a.descarte; }
 let gruposCarimboAtuais = [];
 let carimbosDescartesAtuais = [];
 function abrirListaDescartes(){
@@ -2090,14 +2260,14 @@ function abrirListaDescartes(){
   $("descTitulo").textContent = `🗑 Animais de refugo (${lista.length})`;
   const totalAr = lista.reduce((t,a)=>t+(parseFloat(a.carimbo)||0),0);
   $("descResumo").textContent = lista.length ? `${resumoRacas(lista)} · Total ${fmt(totalAr)} @` : "";
-  const pend = lista.filter(a=>!a.origemDestinoTravado);
+  const pend = lista.filter(a=>!travadoPraAuditor(a));
   descSelecionados = new Set(pend.map(a=>a.id));
   $("descDestinoBox").classList.toggle("hidden", !pend.length);
   $("descDestino").innerHTML = `<option value="">Selecione...</option>` + DESTINOS_OPCOES.map(d=>`<option value="${d}">${d}</option>`).join("");
   $("descDestino").value = ""; $("descDestinoOutro").classList.add("hidden"); $("descDetalheWrap").classList.add("hidden"); $("descDetalhe").value = "";
   $("descLista").innerHTML = lista.length ? `<div class="table-wrap"><table>
       <thead><tr><th></th><th>Ord.</th><th>Controle</th><th>Data</th><th>Retiro</th><th>Raça</th><th>Categoria</th><th>@</th><th>Destino</th><th>Obs.</th></tr></thead>
-      <tbody>${lista.map(a=>`<tr><td>${a.origemDestinoTravado?"🔒":`<input type="checkbox" data-desc="${a.id}" checked style="width:auto;">`}</td><td>${a.ord}</td><td>${a.controleNumero||"-"}</td><td>${formatarDataBR(a.data)}</td><td>${retiroDoAnimal(a)||"-"}</td><td>${a.raca||"-"}</td><td>${a.categoria||"-"}</td><td><strong>${fmt(a.carimbo)}</strong></td><td>${destinoComDetalhe(a)||"-"}</td><td>${a.obs||""}</td></tr>`).join("")}</tbody>
+      <tbody>${lista.map(a=>`<tr><td>${travadoPraAuditor(a)?"🔒":`<input type="checkbox" data-desc="${a.id}" checked style="width:auto;">`}</td><td>${a.ord}</td><td>${a.controleNumero||"-"}</td><td>${formatarDataBR(a.data)}</td><td>${retiroDoAnimal(a)||"-"}</td><td>${a.raca||"-"}</td><td>${a.categoria||"-"}</td><td><strong>${fmt(a.carimbo)}</strong></td><td>${destinoComDetalhe(a)||"-"}</td><td>${a.obs||""}</td></tr>`).join("")}</tbody>
     </table></div>` : `<p class="pending">Nenhum animal marcado como refugo nesse filtro.</p>`;
   $("descLista").querySelectorAll("[data-desc]").forEach(cb=> cb.onchange = ()=>{ cb.checked ? descSelecionados.add(cb.dataset.desc) : descSelecionados.delete(cb.dataset.desc); atualizarBotaoDesc(); });
   atualizarBotaoDesc();
@@ -2116,7 +2286,7 @@ $("descAplicar").onclick = ()=>{
   const destinoDetalhe = $("descDetalhe").value.trim();
   if(!destino){ alert("Selecione o destino."); return; }
   if(!destinoDetalhe){ alert(infoDetalheDestino($("descDestino").value).lbl.replace("?","") + " — preencha pra continuar."); return; }
-  const alvo = carimbosDescartesAtuais.filter(a=> descSelecionados.has(a.id) && !a.origemDestinoTravado);
+  const alvo = carimbosDescartesAtuais.filter(a=> descSelecionados.has(a.id) && !travadoPraAuditor(a));
   if(!alvo.length) return;
   if(!confirm(`Aplicar "${destino} — ${destinoDetalhe}" em ${alvo.length} refugo(s) (${resumoRacas(alvo)})?\n\nDepois disso só o administrador consegue alterar.`)) return;
   atualizarAnimaisLocal(alvo, { destino, destinoDetalhe, origemDestinoTravado:true, origemDestinoEm: Date.now() });
@@ -2213,7 +2383,7 @@ function abrirLoteCarimbo(g){
   if(!g) return;
   const pendentes = g.animais.filter(pendenteDestino);
   const fmt = v=> v.toLocaleString("pt-BR",{maximumFractionDigits:1});
-  if(!pendentes.length && !g.animais.some(a=>a.descarte && !a.origemDestinoTravado)){
+  if(!pendentes.length && !g.animais.some(a=>a.descarte && !travadoPraAuditor(a))){
     alert(`🔒 O lote de ${fmt(g.valor)} @ (${g.retiro}) já tem o Destino lançado.\nPra alterar, fale com o administrador.`);
     return;
   }
@@ -2229,7 +2399,7 @@ function pendentesDoLote(){
 function renderDescarteLote(){
   if(!loteCarimboAtual) return;
   const g = loteCarimboAtual.grupo;
-  const lista = g.animais.filter(a=> !a.origemDestinoTravado).slice().sort((a,b)=>(a.raca||"").localeCompare(b.raca||"") || (Number(a.ord)||0)-(Number(b.ord)||0));
+  const lista = g.animais.filter(a=> !travadoPraAuditor(a)).slice().sort((a,b)=>(a.raca||"").localeCompare(b.raca||"") || (Number(a.ord)||0)-(Number(b.ord)||0));
   const nDesc = lista.filter(a=>a.descarte).length;
   $("lcDescResumo").textContent = nDesc ? `(${nDesc} separado${nDesc>1?"s":""})` : "";
   $("lcDescLista").innerHTML = lista.map(a=>`<div class="res-row" style="align-items:center;">
@@ -2317,7 +2487,6 @@ $("lcConfirm").onclick = ()=>{
   loteCarimboAtual = null;
   alert(`✅ Destino aplicado em ${n} ${n===1?"animal":"animais"}. Lote completo.`);
 };
-$("carimboFiltroData").addEventListener("change", carregarCarimbos);
 $("carimboFiltroNumero").addEventListener("input", renderCarimbos);
 $("carimboFiltroRetiro").addEventListener("change", renderCarimbos);
 $("btnCarimboTudo").onclick = ()=>{ $("carimboFiltroData").value = ""; carregarCarimbos(); };
@@ -2525,7 +2694,13 @@ function renderWiz(){
   renderPainelLateralWiz();
 }
 /* ---- Painel ao lado do assistente: últimos 4 auditados + resumo do controle ---- */
+/* ===== EDIÇÃO LIBERADA PROS AUDITORES (temporário) =====
+   true  = o auditor pode editar tudo o que já lançou (mesmo com destino lançado ou animal solto).
+   false = volta a regra normal (só edita enquanto pendente e sem destino; destino travado só o admin muda). */
+const EDICAO_LIVRE_AUDITOR = true;
+function travadoPraAuditor(a){ return !!(a && a.origemDestinoTravado) && !EDICAO_LIVRE_AUDITOR; }
 function animalEditavel(a){
+  if(EDICAO_LIVRE_AUDITOR) return !!a && a.tipoAuditoria!=="confinamento";
   // dá pra editar enquanto está pendente e ainda não teve origem/destino lançado nos Carimbos
   return a && a.tipoAuditoria!=="confinamento" && a.status==="pendente" && !a.origemDestinoTravado;
 }
@@ -2878,7 +3053,7 @@ function renderTabela(){
       <td>${a.destino?`<span class="badge ${cls}">${destinoComDetalhe(a)}</span>`:"-"}</td><td>${a.pasto||"-"}</td><td>${a.carimbo}</td>
       <td><span class="badge ${a.status}">${a.status==="pendente"?"Pendente":"Solto"}</span></td>
       <td>${a.descarte?"<strong style='color:#a9382f;'>🗑 Refugo</strong> ":""}${a.obs||""}</td>
-      <td class="row-actions">${animalEditavel(a)?`<span style="color:var(--verde);margin-right:8px;">✎</span>`:(a.origemDestinoTravado||a.status!=="pendente")?"🔒":""}${a.status==="pendente"&&!a.origemDestinoTravado?`<button class="btn-danger" data-id="${a.id}">✕</button>`:""}</td>`;
+      <td class="row-actions">${animalEditavel(a)?`<span style="color:var(--verde);margin-right:8px;">✎</span>`:(a.origemDestinoTravado||a.status!=="pendente")?"🔒":""}${(EDICAO_LIVRE_AUDITOR || (a.status==="pendente"&&!a.origemDestinoTravado))?`<button class="btn-danger" data-id="${a.id}">✕</button>`:""}</td>`;
     const btn = tr.querySelector("button");
     if(btn) btn.onclick = (ev)=>{ ev.stopPropagation(); excluirAnimal(a.id); };
     if(animalEditavel(a)){
@@ -3183,7 +3358,7 @@ async function renderConferidos(){
 }
 let animalEditandoDestino = null;
 function abrirEditDestino(a){
-  if(a.origemDestinoTravado){ alert("🔒 Origem e destino desse animal já foram lançados na aba Carimbos — só o administrador pode alterar."); return; }
+  if(travadoPraAuditor(a)){ alert("🔒 Origem e destino desse animal já foram lançados na aba Carimbos — só o administrador pode alterar."); return; }
   animalEditandoDestino = a;
   $("medAnimalLbl").textContent = `Ord. ${a.ord} · ${a.raca} · ${a.carimbo}@`;
   $("medDestino").innerHTML = DESTINOS_OPCOES.map(d=>`<option value="${d}">${d}</option>`).join("");
@@ -3273,7 +3448,7 @@ $("btnPdBuscar").onclick = async ()=>{
   }
   if(!navigator.onLine){ alert("Precisa de internet pra buscar no banco."); return; }
   const destSel = $("pdDestino").value, retSel = $("pdRetiro").value;
-  const btn = $("btnPdBuscar"); btn.disabled = true; btn.textContent = "Buscando...";
+  const btn = $("btnPdBuscar"); btn.disabled = true; btn.classList.add("girando"); btn.innerHTML = `<span class="lupa-ico">🔍</span> Buscando...`;
   $("pdResultado").classList.add("hidden"); $("pdVazio").classList.add("hidden");
   try{
     let qA = db.collection("animais"), qC = db.collection("controles");
@@ -3304,7 +3479,7 @@ $("btnPdBuscar").onclick = async ()=>{
   }catch(e){
     console.error(e);
     alert("Não foi possível buscar" + (e.code==="resource-exhausted" ? " — limite diário do banco atingido. Tente depois das 4h." : ". Tente de novo."));
-  }finally{ btn.disabled = false; btn.textContent = "🔎 Buscar"; }
+  }finally{ btn.disabled = false; btn.classList.remove("girando"); btn.innerHTML = `<span class="lupa-ico">🔍</span> Buscar`; }
 };
 function pdAgrupar(lista, chaveFn){
   const m = {}; lista.forEach(a=>{ const k = chaveFn(a); m[k] = (m[k]||0) + qtdAnimal(a); });
@@ -3334,7 +3509,8 @@ function pdTextoFiltro(){
 }
 function renderPorDestino(){
   if(!pdDados) return;
-  if(!pdDados.lista.length){ $("pdResultado").classList.add("hidden"); $("pdVazio").classList.remove("hidden"); return; }
+  if(!pdDados.lista.length){ $("pdResultado").classList.add("hidden");
+    $("pdVazio").textContent = `🔎 Nenhum animal encontrado: ${pdTextoFiltro()}.`; $("pdVazio").classList.remove("hidden"); return; }
   $("pdVazio").classList.add("hidden"); $("pdResultado").classList.remove("hidden");
   const R = pdCalcular();
   const pct = n=> fmtN(100*n/(R.total||1),1)+"%";
@@ -3411,6 +3587,83 @@ $("btnPdPDF").onclick = ()=>{
   doc.save(`Animais_por_destino_${String(P.destinoRot).replace(/[^\wÀ-ú]+/g,"_")}_${sufixo}.pdf`);
   registrarLog("PDF por destino gerado", `${pdTextoFiltro()} · ${fmtN(R.total)} animais`);
 };
+/* ================= LUPA DE BUSCA =================
+   Cada tela de pesquisa ganha um botão 🔍 Buscar (ou Enter num dos campos).
+   A lupa gira enquanto busca; se não vier nada, aparece o aviso dizendo a data/período. */
+function textoPeriodoBusca(de, ate){
+  if(!de && !ate) return "nesse filtro";
+  if(!de || !ate || de===ate) return "em " + formatarDataBR(de||ate);
+  return `de ${formatarDataBR(de)} a ${formatarDataBR(ate)}`;
+}
+function instalarLupa({ ancora, campos, acao, vazio, rotulo }){
+  const ref = $(ancora); if(!ref) return ()=>{};
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn-primary btn-block btn-lupa";
+  const rot = rotulo || "Buscar";
+  btn.innerHTML = `<span class="lupa-ico">🔍</span><span class="lupa-txt">${rot}</span>`;
+  const msg = document.createElement("p"); msg.className = "busca-msg hidden";
+  ref.insertAdjacentElement("afterend", btn); btn.insertAdjacentElement("afterend", msg);
+  const rodar = async ()=>{
+    if(btn.disabled) return;
+    btn.disabled = true; btn.classList.add("girando"); btn.querySelector(".lupa-txt").textContent = "Buscando...";
+    msg.classList.add("hidden");
+    try{
+      const n = await acao();
+      if(n === 0){ msg.textContent = "🔎 " + vazio(); msg.classList.remove("hidden"); }
+    }catch(e){
+      console.error(e);
+      msg.textContent = "⚠ Não foi possível buscar" + (e && e.code==="resource-exhausted" ? " — limite diário do banco atingido." : (navigator.onLine ? ". Tente de novo." : " — sem internet."));
+      msg.classList.remove("hidden");
+    }finally{
+      btn.disabled = false; btn.classList.remove("girando"); btn.querySelector(".lupa-txt").textContent = rot;
+    }
+  };
+  btn.onclick = rodar;
+  (campos||[]).forEach(id=>{ const el = $(id); if(el) el.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); rodar(); } }); });
+  return rodar;
+}
+const contarFilhos = (id, seletor)=> $(id) ? $(id).querySelectorAll(seletor).length : 0;
+// Visão geral (admin)
+instalarLupa({ ancora: $("adminDataDe").closest(".grid").id || (()=>{ const g=$("adminDataDe").closest(".grid"); g.id="gridAdminPeriodo"; return g.id; })(),
+  campos:["adminDataDe","adminDataAte"],
+  acao: async ()=>{ if(!$("adminDataDe").value && !$("adminDataAte").value){ alert("Escolha a data (De / Até)."); return null; }
+    await carregarResumoAdmin(); if(!adminPeriodo) throw new Error("falha"); return adminAnimaisCache.length; },
+  vazio: ()=> `Nenhum lançamento encontrado ${textoPeriodoBusca($("adminDataDe").value, $("adminDataAte").value)}.` });
+// Ordens (admin)
+(function(){ const g=$("ordensData").closest(".grid"); g.id="gridOrdensBusca"; })();
+instalarLupa({ ancora:"gridOrdensBusca", campos:["ordensData","ordensBusca"],
+  acao: async ()=>{ const d = $("ordensData").value;
+    if(d) await garantirPeriodoAdmin(d, d);
+    else if(!adminPeriodo){ alert("Escolha a data."); return null; }
+    renderOrdensAdmin(); return contarFilhos("ordensLista", ".list-item"); },
+  vazio: ()=> `Nenhuma ordem encontrada ${textoPeriodoBusca($("ordensData").value)}${$("ordensBusca").value.trim()?` com "${$("ordensBusca").value.trim()}"`:""}.` });
+// Destinos (admin)
+(function(){ const g=$("adDestData").closest(".grid"); g.id="gridAdDest"; })();
+instalarLupa({ ancora:"gridAdDest", campos:["adDestData","adDestNumero"],
+  acao: async ()=>{ const d = $("adDestData").value; if(!d){ alert("Escolha a data."); return null; }
+    await garantirPeriodoAdmin(d, d); preencherRetirosDestinos(); renderAdminDestinos(); return adDestGrupos.length; },
+  vazio: ()=> `Nenhum animal encontrado ${textoPeriodoBusca($("adDestData").value)}.` });
+// Compilado (admin e auditor usam o mesmo bloco)
+(function(){ const g=$("compDe").closest(".grid"); g.id="gridCompilado"; })();
+instalarLupa({ ancora:"gridCompilado", campos:["compDe","compAte"],
+  acao: async ()=>{ compAudFaixa = ""; await carregarCompiladoAuditor(); return dadosCompilado().total; },
+  vazio: ()=> `Nenhum animal auditado ${textoPeriodoBusca($("compDe").value, $("compAte").value)}.` });
+// Carimbos (auditor)
+(function(){ const g=$("carimboFiltroData").closest(".grid"); g.id="gridCarimbos"; })();
+instalarLupa({ ancora:"gridCarimbos", campos:["carimboFiltroData","carimboFiltroNumero"],
+  acao: async ()=>{ await carregarCarimbos(); return contarFilhos("tabelaCarimbos", "tr"); },
+  vazio: ()=> `Nenhum animal encontrado ${textoPeriodoBusca($("carimboFiltroData").value)}.` });
+// Ordens já feitas (auditor)
+(function(){ const g=$("filtroFeitasData").closest(".grid"); g.id="gridFeitas"; })();
+instalarLupa({ ancora:"gridFeitas", campos:["filtroFeitasData","filtroFeitasNumero"],
+  acao: async ()=>{ renderLista(servicosCache); return contarFilhos("listaServicos", ".list-item"); },
+  vazio: ()=> `Nenhuma ordem encontrada ${textoPeriodoBusca($("filtroFeitasData").value)}${$("filtroFeitasNumero").value.trim()?` com Nº "${$("filtroFeitasNumero").value.trim()}"`:""}.` });
+// Registro (admin)
+(function(){ const g=$("registroBusca").closest(".grid"); g.id="gridRegistro"; })();
+instalarLupa({ ancora:"gridRegistro", campos:["registroBusca"],
+  acao: async ()=>{ renderRegistro(); return contarFilhos("registroLista", ":scope > :not(.pending)"); },
+  vazio: ()=> `Nenhum registro encontrado${$("registroBusca").value.trim()?` com "${$("registroBusca").value.trim()}"`:""}.` });
+
 /* ================= ADMIN: DESTINO POR LOTE (carimbo + retiro, por raça) ================= */
 let adDestGrupos = [], adLoteAtual = null;
 function abrirAdminDestinos(){
@@ -3446,11 +3699,6 @@ function renderAdminDestinos(){
   document.querySelectorAll("#adDestTabela tr[data-g]").forEach(tr=> tr.onclick = ()=> abrirAdLote(adDestGrupos[Number(tr.dataset.g)]));
 }
 $("adDestRetiro").addEventListener("change", renderAdminDestinos);
-$("adDestData").addEventListener("change", async ()=>{
-  const d = $("adDestData").value;
-  if(d) await garantirPeriodoAdmin(d, d);
-  preencherRetirosDestinos(); renderAdminDestinos();
-});
 function preencherRetirosDestinos(){
   const sel = $("adDestRetiro"), atual = sel.value;
   const retiros = [...new Set(adminAnimaisCache.map(a=>a._retiro).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
@@ -3605,9 +3853,6 @@ function renderCompilado(){
   }
 }
 $("compRetiro").addEventListener("change", renderCompilado);
-["compDe","compAte"].forEach(id=> $(id).addEventListener("change", ()=>{
-  carregarCompiladoAuditor();
-}));
 /* ---- Compilado na tela do auditor ---- */
 async function abrirCompiladoAuditor(){
   showView("viewCompiladoAud"); setNavActive("compilado");
@@ -3791,9 +4036,11 @@ function renderOrdensAdmin(){
         <div class="meta">🏠 ${c.retiro||"Sem retiro"} · 👤 ${c.criadoPorNome||"-"} · ${qtdPorControle[c.id]||0} animais${c.horaTermino?" · finalizada":""}</div>
       </div><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
         ${c._orfao?"":`<button class="btn-secondary" data-acao="horas" style="white-space:nowrap;padding:8px 12px;">✏ Editar</button>`}
+        ${(c.tipoAuditoria==="confinamento" || adminAnimaisCache.some(a=>a.controleId===c.id && a.tipoAuditoria==="confinamento"))?`<button class="btn-secondary" data-acao="linhas" style="white-space:nowrap;padding:8px 12px;">🐂 Linhas</button>`:""}
         <button class="btn-danger" data-acao="excluir" style="white-space:nowrap;">🗑 Excluir</button></div>`;
     div.querySelector('[data-acao="excluir"]').onclick = ()=> excluirOrdemAdmin(c, qtdPorControle[c.id]||0);
     const bh = div.querySelector('[data-acao="horas"]'); if(bh) bh.onclick = ()=> abrirEditarHorarios(c);
+    const bl = div.querySelector('[data-acao="linhas"]'); if(bl) bl.onclick = ()=> abrirLinhasConfAdmin(c);
     div.querySelector(".meta").insertAdjacentHTML("beforeend", c._orfao ? "" : ` · 🕘 ${c.horaInicio||"--:--"} → ${c.horaTermino||"--:--"}${listaPausas(c).length?` · ${listaPausas(c).length} pausa(s)`:""}`);
     wrap.appendChild(div);
   });
@@ -3901,11 +4148,39 @@ $("mhSave").onclick = async ()=>{
     alert("Erro ao salvar: " + (e.code==="permission-denied" ? "sem permissão nas regras do Firebase." : (e.message||e)));
   }finally{ $("mhSave").disabled = false; }
 };
-$("ordensData").addEventListener("change", async ()=>{
-  const d = $("ordensData").value;
-  if(d) await garantirPeriodoAdmin(d, d);
-  renderOrdensAdmin();
-});
+function abrirLinhasConfAdmin(c){
+  const recalcularTotal = async ()=>{
+    const total = adminAnimaisCache.filter(a=>a.controleId===c.id).reduce((t,a)=>t+qtdAnimal(a),0);
+    try{ await db.collection("controles").doc(c.id).update({ totalAnimais: total }); }catch(e){ console.warn(e); }
+    const cc = adminControlesCache.find(x=>x.id===c.id); if(cc) cc.totalAnimais = total;
+  };
+  abrirModalLinhasConf({
+    titulo: `Editar linhas — Ordem Nº ${c.numero||"-"} · ${formatarDataBR(c.data)} · ${c.retiro||""}`,
+    linhas: ()=> adminAnimaisCache.filter(a=>a.controleId===c.id && a.tipoAuditoria==="confinamento"),
+    editavel: ()=> true,
+    salvar: async (ids, mud)=>{
+      if(!navigator.onLine) throw new Error("precisa de internet pra corrigir pelo painel admin.");
+      const antes = ids.map(id=> adminAnimaisCache.find(a=>a.id===id)).filter(Boolean).map(a=>`${a.linha}·${a.lote}`);
+      for(let i=0;i<ids.length;i+=400){
+        const b = db.batch();
+        ids.slice(i,i+400).forEach(id=> b.update(db.collection("animais").doc(id), mud));
+        await b.commit();
+      }
+      ids.forEach(id=>{ const a = adminAnimaisCache.find(x=>x.id===id); if(a) Object.assign(a, mud); });
+      if("quantidade" in mud) await recalcularTotal();
+      registrarLog("Linhas do confinamento corrigidas", `Ordem Nº ${c.numero||"-"} (${formatarDataBR(c.data)}) · ${antes.join(", ")} · ${Object.entries(mud).map(([k,v])=>`${k}: ${v}`).join(", ")}`);
+    },
+    excluir: async (id)=>{
+      if(!navigator.onLine) throw new Error("precisa de internet pra excluir pelo painel admin.");
+      const a = adminAnimaisCache.find(x=>x.id===id);
+      await db.collection("animais").doc(id).delete();
+      adminAnimaisCache = adminAnimaisCache.filter(x=>x.id!==id);
+      await recalcularTotal();
+      registrarLog("Linha do confinamento excluída", `Ordem Nº ${c.numero||"-"} (${formatarDataBR(c.data)}) · ${a?`${a.linha} · ${a.lote} · ${a.quantidade} animais`:id}`);
+    },
+    aoFechar: ()=>{ renderOrdensAdmin(); aplicarFiltrosAdmin(); }
+  });
+}
 async function excluirOrdemAdmin(c, qtd){
   if(!isAdmin) return;
   if(!navigator.onLine){ alert("Precisa estar online pra excluir."); return; }
@@ -4081,8 +4356,6 @@ function aplicarFiltrosAdmin(){
   $("aPesoMedioLbl").textContent = pm.n ? `Peso médio (kg) · ${pm.n} pesados` : "Peso médio (kg)";
   desenharGraficosAdmin(lista);
 }
-$("adminDataDe").addEventListener("change", ()=>{ if($("adminDataAte").value) carregarResumoAdmin(); });
-$("adminDataAte").addEventListener("change", ()=>{ if($("adminDataDe").value) carregarResumoAdmin(); });
 $("btnLimparFiltrosAdmin").onclick = ()=>{
   const retirosUnicos = [...new Set(adminAnimaisCache.map(a=>a._retiro))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
   adminRetirosSelecionados = new Set(retirosUnicos);
