@@ -4574,8 +4574,8 @@ function descricaoLocalLancamento(a){
 $("btnAdminExportExcel").onclick = ()=>{
   const lista = listaOrdenadaComIndiceGeral();
   if(!lista.length){ alert("Nenhum lançamento pra exportar."); return; }
-  const cab = [["Nº GERAL","DATA","CONTROLE","TIPO","ORD. (DO DIA)","RAÇA","CATEGORIA","ORIGEM","DESTINO","PASTO","CARIMBO (@)","REFUGO","LOCAL","STATUS","AUDITOR","OBS."]];
-  lista.forEach(a=> cab.push([a.indiceGeral,a.data||"",a.controleNumero,(ROTULO_TIPO_AUDITORIA[a.tipoAuditoria||"curral"]||"").replace(/^\S+\s/,""),a.ord,a.raca,a.categoria||"",a.origem||"",destinoComDetalhe(a),a.pasto||"",a.carimbo,a.descarte?"Sim":"",descricaoLocalLancamento(a),a.status,a.criadoPorNome,a.obs]));
+  const cab = [["Nº GERAL","DATA","CONTROLE","RETIRO","TIPO","ORD. (DO DIA)","RAÇA","CATEGORIA","ORIGEM","DESTINO","PASTO","CARIMBO (@)","REFUGO","LOCAL","STATUS","AUDITOR","OBS."]];
+  lista.forEach(a=> cab.push([a.indiceGeral,a.data||"",a.controleNumero,a._retiro||a.retiro||"",(ROTULO_TIPO_AUDITORIA[a.tipoAuditoria||"curral"]||"").replace(/^\S+\s/,""),a.ord,a.raca,a.categoria||"",a.origem||"",destinoComDetalhe(a),a.pasto||"",a.carimbo,a.descarte?"Sim":"",descricaoLocalLancamento(a),a.status,a.criadoPorNome,a.obs]));
   const ws = XLSX.utils.aoa_to_sheet(cab); const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Todos"); XLSX.writeFile(wb, "Controle_Servico_Geral.xlsx");
 };
@@ -4907,8 +4907,8 @@ async function gerarRelatorioPDFCompleto(lista, opts){
   doc.setFontSize(14); doc.setTextColor(0,0,0); doc.setFont(undefined,"bold");
   doc.text(opts.titulo, 14, 15);
   doc.setFont(undefined,"normal");
-  doc.autoTable({ startY:22, head:[["Nº Geral","Data","Controle","Ord.","Tipo","Raça","Categoria","Origem","Destino","Pasto","@","Ref.","Local","Status","Auditor","Obs."]],
-    body: lista.map(a=>[a.indiceGeral,formatarDataBR(a.data),a.controleNumero,a.ord,(ROTULO_TIPO_AUDITORIA[a.tipoAuditoria||"curral"]||"").replace(/^\S+\s/,""),a.raca,a.categoria||"",a.origem||"",destinoComDetalhe(a),a.pasto||"",a.carimbo,a.descarte?"Sim":"",descricaoLocalLancamento(a),a.status==="pendente"?"Pendente":"Solto",a.criadoPorNome||"",a.obs||""]), styles:{fontSize:6.5} });
+  doc.autoTable({ startY:22, head:[["Nº Geral","Data","Controle","Retiro","Ord.","Tipo","Raça","Categoria","Origem","Destino","Pasto","@","Ref.","Local","Status","Auditor","Obs."]],
+    body: lista.map(a=>[a.indiceGeral,formatarDataBR(a.data),a.controleNumero,a._retiro||a.retiro||"",a.ord,(ROTULO_TIPO_AUDITORIA[a.tipoAuditoria||"curral"]||"").replace(/^\S+\s/,""),a.raca,a.categoria||"",a.origem||"",destinoComDetalhe(a),a.pasto||"",a.carimbo,a.descarte?"Sim":"",descricaoLocalLancamento(a),a.status==="pendente"?"Pendente":"Solto",a.criadoPorNome||"",a.obs||""]), styles:{fontSize:6.5} });
   doc.save(opts.arquivo);
 }
 
